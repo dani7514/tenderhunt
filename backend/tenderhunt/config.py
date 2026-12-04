@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     country: str = "Ethiopia"
     # How far back to look on each fetch, in days of publication.
     fetch_days: int = 60
+
+    # Gemini judges candidate tenders against a profile. Free tier: tenders are public, but profile text is sent too.
+    gemini_api_key: SecretStr | None = None
+    gemini_models: list[str] = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    # Most candidates judged per profile per run, to stay inside the free tier.
+    judge_limit: int = 40
 
     @field_validator("database_url")
     @classmethod

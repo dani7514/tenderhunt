@@ -100,3 +100,23 @@ class CandidateOut(BaseModel):
 class ProfileOptions(BaseModel):
     categories: list[str]
     regions: list[str]
+
+
+class MatchOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tender: TenderOut
+    verdict: str
+    reason: str
+    score: int
+    matched: list[str]
+    model: str
+    judged_at: datetime
+
+
+class MatchRun(BaseModel):
+    judged: int
+    fit: int
+    maybe: int
+    no: int
+    left: int = Field(description="Candidates not judged this time (AI busy or limit reached); they wait for the next run")

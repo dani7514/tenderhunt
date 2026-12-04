@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tenderhunt.db import Base
@@ -57,3 +57,20 @@ class Company(Base):
     edit_token_hash: Mapped[str] = mapped_column(String(64))  # SHA-256 of the secret edit key
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Match(Base):
+    """The AI's verdict on one tender for one company profile (as the profile was when judged)."""
+
+    __tablename__ = "matches"
+
+    company_id: Mapped[str] = mapped_column(String(36), ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    tender_id: Mapped[str] = mapped_column(String(36), ForeignKey("tenders.id", ondelete="CASCADE"), primary_key=True)
+    verdict: Mapped[str] = mapped_column(String(10))  # "fit", "maybe" or "no"
+    reason: Mapped[str] = mapped_column(Text)  # one or two sentences for the company
+    score: Mapped[int] = mapped_column(default=0)  # keyword score from the screen
+    matched: Mapped[list] = mapped_column(JSON, default=list)  # keywords found
+    model: Mapped[str] = mapped_column(String(60))
+    profile_version: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # company.updated_at when judged
+    judged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # sent on Telegram (phase 4)

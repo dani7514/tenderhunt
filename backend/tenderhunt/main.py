@@ -12,13 +12,23 @@ from sqlalchemy.orm import Session
 
 from tenderhunt.config import get_settings
 from tenderhunt.db import get_session, init_db
-from tenderhunt.models import Company, Tender
+from tenderhunt.config import get_settings as settings_now
+from tenderhunt.matching import Judge, gemini_judge, match_company
+from tenderhunt.models import Company, Match, Tender
 from tenderhunt.profiles import CATEGORIES, REGIONS, screen
 from tenderhunt.schemas import (
-    CandidateOut, CompanyCreated, CompanyIn, CompanyOut, ProfileOptions, TenderDetail, TenderPage, TenderOut,
+    CandidateOut, CompanyCreated, CompanyIn, CompanyOut, MatchOut, MatchRun, ProfileOptions, TenderDetail, TenderPage,
+    TenderOut,
 )
 
 SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def get_judge() -> Judge | None:
+    return gemini_judge()
+
+
+JudgeDep = Annotated[Judge | None, Depends(get_judge)]
 EditToken = Annotated[str | None, Header(alias="X-Edit-Token", description="The profile's secret edit key")]
 
 
@@ -141,6 +151,39 @@ def create_app(*, run_startup: bool = True) -> FastAPI:
         return [
             CandidateOut(tender=TenderOut.model_validate(c.tender), score=c.score, matched=c.matched)
             for c in screen(company, _open_tenders(session))[:limit]
+        ]
+
+    @app.post("/companies/{company_id}/match", response_model=MatchRun)
+    def run_matching(company_id: str, session: SessionDep, judge: JudgeDep, x_edit_token: EditToken = None):
+        """Let the AI judge this profile's candidates not judged yet. Uses free-tier quota, so it needs the edit key."""
+        company = _editable(session, company_id, x_edit_token)
+        if judge is None:
+            raise HTTPException(503, "AI matching is not set up (no GEMINI_API_KEY)")
+        return match_company(session, company, judge, limit=settings_now().judge_limit)
+
+    @app.get("/companies/{company_id}/matches", response_model=list[MatchOut])
+    def company_matches(
+        company_id: str,
+        session: SessionDep,
+        include_rejected: bool = False,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ):
+        """Open tenders the AI judged for the current profile: fits first, then maybes, best keyword score first."""
+        company = _company(session, company_id)
+        now = datetime.now(timezone.utc)
+        stmt = (
+            select(Match).join(Tender, Tender.id == Match.tender_id)
+            .where(Match.company_id == company.id, Match.profile_version >= company.updated_at)
+            .where(or_(Tender.deadline.is_(None), Tender.deadline >= now))
+        )
+        if not include_rejected:
+            stmt = stmt.where(Match.verdict != "no")
+        order = {"fit": 0, "maybe": 1, "no": 2}
+        rows = sorted(session.scalars(stmt), key=lambda m: (order[m.verdict], -m.score))[:limit]
+        return [
+            MatchOut(tender=TenderOut.model_validate(session.get(Tender, m.tender_id)), verdict=m.verdict,
+                     reason=m.reason, score=m.score, matched=m.matched, model=m.model, judged_at=m.judged_at)
+            for m in rows
         ]
 
     return app
