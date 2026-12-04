@@ -1,0 +1,44 @@
+{
+  "rows": 3,
+  "os": "0",
+  "page": "1",
+  "total": "3",
+  "procnotices": [
+    {
+      "id": "OP90000001",
+      "notice_type": "Invitation for Bids",
+      "noticedate": "03-Dec-2026",
+      "notice_status": "Published",
+      "submission_deadline_date": "2027-01-11T00:00:00Z",
+      "submission_deadline_time": "05:00",
+      "project_ctry_name": "Ethiopia",
+      "project_name": "Example Urban Water Project (fictional)",
+      "bid_reference_no": "ET-EXAMPLE-0001-GO-RFB",
+      "bid_description": "Supply of  water   meters and fittings for ten towns",
+      "procurement_group": "GO",
+      "procurement_method_name": "Request for Bids",
+      "contact_address": "Addis Ababa, Ethiopia",
+      "contact_name": "Procurement Officer",
+      "contact_email": "procurement@example.org",
+      "contact_organization": "Example Water Utility",
+      "notice_text": "<p><strong>Invitation for Bids</strong></p><p>The utility invites sealed bids for <em>water meters</em>&nbsp;and fittings.</p><ul><li>Lot 1: meters</li><li>Lot 2: fittings</li></ul>"
+    },
+    {
+      "id": "OP90000002",
+      "notice_type": "Invitation for Bids",
+      "noticedate": "20-Nov-2026",
+      "project_ctry_name": "Ethiopia",
+      "bid_description": "Construction of a rural health post",
+      "procurement_group": "CW",
+      "contact_organization": "Example Health Bureau"
+    },
+    {
+      "id": "OP90000003",
+      "notice_type": "Invitation for Bids",
+      "noticedate": "01-Jun-2026",
+      "project_ctry_name": "Ethiopia",
+      "bid_description": "An old notice, published before the window",
+      "procurement_group": "GO"
+    }
+  ]
+}

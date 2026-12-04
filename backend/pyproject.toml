@@ -1,0 +1,22 @@
+[project]
+name = "tenderhunt"
+version = "0.1.0"
+description = "Finds public tenders that match a company's business and sends them on Telegram"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.120",
+    # FastAPI's telemetry hook fails with opentelemetry-api 1.46 (get_logger signature changed).
+    "opentelemetry-api<1.46",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "pydantic-settings>=2.4",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

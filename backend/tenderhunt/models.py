@@ -1,0 +1,42 @@
+import uuid
+from datetime import date, datetime, timezone
+
+from sqlalchemy import JSON, Date, DateTime, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from tenderhunt.db import Base
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Tender(Base):
+    """One procurement notice from one source (a tender, bid invitation or request for expressions of interest)."""
+
+    __tablename__ = "tenders"
+    __table_args__ = (UniqueConstraint("source", "source_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    source: Mapped[str] = mapped_column(String(30), index=True)  # e.g. "worldbank"
+    source_id: Mapped[str] = mapped_column(String(100))  # the notice's id at the source
+    url: Mapped[str] = mapped_column(String(500))
+
+    title: Mapped[str] = mapped_column(Text)
+    notice_type: Mapped[str] = mapped_column(String(80))  # e.g. "Invitation for Bids"
+    category: Mapped[str | None] = mapped_column(String(40))  # goods, works, consulting, non-consulting services
+    method: Mapped[str | None] = mapped_column(String(100))  # procurement method, e.g. "Request for Bids"
+    buyer: Mapped[str | None] = mapped_column(Text)  # procuring organisation
+    country: Mapped[str | None] = mapped_column(String(100), index=True)
+    location: Mapped[str | None] = mapped_column(Text)
+    reference: Mapped[str | None] = mapped_column(String(200))  # bid reference number
+    project: Mapped[str | None] = mapped_column(Text)  # funding project, if any
+    text: Mapped[str] = mapped_column(Text, default="")  # full notice as plain text
+
+    published_on: Mapped[date | None] = mapped_column(Date, index=True)
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    deadline_note: Mapped[str | None] = mapped_column(String(100))  # e.g. local time as given by the source
+
+    contact: Mapped[dict] = mapped_column(JSON, default=dict)  # name, email, phone, address as published
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
