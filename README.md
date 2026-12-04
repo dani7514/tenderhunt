@@ -2,15 +2,19 @@
 
 An agent that finds public tenders in Ethiopia that match a company's business, and sends them on Telegram.
 
-**Status: phase 4 of 5 — tenders are collected, the AI judges which fit each company, and alerts go out on Telegram ([@tenderhunt_et_bot](https://t.me/tenderhunt_et_bot)).**
+**Status: all 5 phases built.** Tenders are collected, the AI judges which fit each company, alerts go out on Telegram
+([@tenderhunt_et_bot](https://t.me/tenderhunt_et_bot)), and a web page sets up the profile. Deploying: [docs/deploy.md](docs/deploy.md).
 
-## How it works (planned)
+![A company profile with the tenders the AI judged as fitting](docs/screenshot.png)
+
+## How it works
 
 1. **Collect** tenders from public sources on a schedule, without duplicates.
 2. **Profile**: each company describes what it sells or does, where it works and what size of contract it wants.
 3. **Match**: cheap keyword and category filters first, then the AI (Gemini, free tier) reads only the likely ones
    and explains why each fits.
 4. **Alert** on Telegram, with the deadline and a link, plus a simple web page to set up the profile.
+5. **Schedule**: a GitHub Actions workflow starts a round every 6 hours (Render's free plan has no scheduled jobs).
 
 ## Sources
 
@@ -20,6 +24,12 @@ An agent that finds public tenders in Ethiopia that match a company's business, 
 | Ethiopian e-GP (PPA) | ⏳ blocked for now | `production.egp.gov.et`: its HTTPS certificate chain is incomplete, so secure connections fail |
 | UNDP, UNGM, AfDB | ⏳ to check | UNDP's `robots.txt` disallows all crawling; UNGM and AfDB block automated access. Looking for official feeds |
 | Newspapers and tender boards | ⏳ later | Only where the site's terms allow automated access |
+
+## Web page
+
+`frontend/` (Next.js): a start page to create a profile and browse open tenders, and a profile page with the AI's
+matches, **Find matches now**, **Connect Telegram**, edit and delete. There are no accounts: the profile's edit key
+lives in the browser and in a private link (`/profile#id=…&key=…`); the part after `#` is never sent to a server.
 
 ## Run it
 
@@ -35,6 +45,10 @@ cp .env.example .env                               # add GEMINI_API_KEY and TELE
 .venv/Scripts/python scripts/hunt.py               # fetch, match and alert in one go
 .venv/Scripts/python -m uvicorn tenderhunt.main:app --port 8010
 .venv/Scripts/python -m pytest -q
+
+cd ../frontend
+npm ci
+NEXT_PUBLIC_API_URL=http://localhost:8010 npm run dev
 ```
 
 ## API

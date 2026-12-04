@@ -1,0 +1,50 @@
+# Render Blueprint for TenderHunt (free plan). Docs: https://render.com/docs/blueprint-spec. Set up: docs/deploy.md.
+#
+# Fixed names, so the public URLs are known in advance:
+#   API  https://tenderhunt-et-api.onrender.com
+#   Web  https://tenderhunt-et.onrender.com
+# If Render adds a suffix because a name is taken, update PUBLIC_URL, CORS_ORIGINS and NEXT_PUBLIC_API_URL.
+#
+# Render allows one free Postgres per account, so TenderHunt shares ClearPath's (same region, Frankfurt): its
+# tables live in their own schema, "tenderhunt", and it never sees ClearPath's tables.
+
+services:
+  - type: web
+    name: tenderhunt-et-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false  # the Internal Database URL of clearpath-db, pasted in the Render dashboard
+      - key: DB_SCHEMA
+        value: tenderhunt
+      - key: PUBLIC_URL  # the Telegram webhook is registered here on startup
+        value: https://tenderhunt-et-api.onrender.com
+      - key: CORS_ORIGINS
+        value: '["https://tenderhunt-et.onrender.com"]'
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false  # asked for in the Render dashboard; never committed
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TASK_SECRET
+        sync: false  # the same value as the GitHub secret TASK_SECRET (the scheduler)
+
+  - type: web
+    name: tenderhunt-et
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: NEXT_PUBLIC_API_URL  # a Docker build argument: built into the browser code
+        value: https://tenderhunt-et-api.onrender.com

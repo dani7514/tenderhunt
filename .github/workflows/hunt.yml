@@ -1,0 +1,30 @@
+# Runs a TenderHunt round (fetch tenders, AI matching, Telegram alerts) every 6 hours.
+# Render's free plan has no scheduled jobs, so this calls the API's protected task endpoint.
+name: Hunt tenders
+
+on:
+  schedule:
+    - cron: "17 3,9,15,21 * * *"  # 06:17, 12:17, 18:17 and 00:17 in Addis Ababa
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Start a round
+        env:
+          API_URL: https://tenderhunt-et-api.onrender.com
+          TASK_SECRET: ${{ secrets.TASK_SECRET }}
+        run: |
+          # A free service sleeps when idle: the first call can take about a minute to wake it.
+          for attempt in 1 2 3; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 -X POST \
+              -H "X-Task-Secret: $TASK_SECRET" "$API_URL/tasks/hunt") || status=000
+            echo "Attempt $attempt: HTTP $status"
+            [ "$status" = "202" ] && exit 0
+            sleep 30
+          done
+          exit 1

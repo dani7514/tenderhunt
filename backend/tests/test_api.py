@@ -44,3 +44,29 @@ def test_tender_detail(client, session_factory):
     detail = client.get(f"/tenders/{first['id']}").json()
     assert "Lot 1: meters" in detail["text"] and detail["contact"]["name"] == "Procurement Officer"
     assert client.get("/tenders/nope").status_code == 404
+
+
+def test_hunt_task_needs_the_secret(client, monkeypatch):
+    import tenderhunt.main as main
+
+    runs = []
+    monkeypatch.setattr(main, "run_round_in_background", lambda: runs.append(1))
+    assert client.post("/tasks/hunt").status_code == 404  # no secret configured: hidden
+    monkeypatch.setenv("TASK_SECRET", "t0ken")
+    from tenderhunt.config import get_settings
+    get_settings.cache_clear()
+    assert client.post("/tasks/hunt", headers={"X-Task-Secret": "nope"}).status_code == 403
+    assert client.post("/tasks/hunt", headers={"X-Task-Secret": "t0ken"}).status_code == 202
+    assert runs == [1]
+
+
+def test_db_schema_must_be_a_plain_name():
+    import pytest
+    from pydantic import ValidationError
+
+    from tenderhunt.config import Settings
+
+    assert Settings(db_schema="tenderhunt").db_schema == "tenderhunt"
+    assert Settings(db_schema="").db_schema is None
+    with pytest.raises(ValidationError):
+        Settings(db_schema="x; drop table tenders")

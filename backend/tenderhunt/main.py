@@ -1,11 +1,13 @@
 import hashlib
+import logging
+import threading
 import hmac
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -63,9 +65,45 @@ def _open_tenders(session: Session) -> list[Tender]:
     return list(session.scalars(select(Tender).where(or_(Tender.deadline.is_(None), Tender.deadline >= now))))
 
 
+log = logging.getLogger(__name__)
+_round_lock = threading.Lock()
+
+
+def register_webhook() -> None:
+    """Once deployed, point Telegram at this API (best effort: the API runs without it)."""
+    settings = settings_now()
+    bot = telegram_bot()
+    if bot is None or not settings.public_url or settings.telegram_webhook_secret is None:
+        return
+    try:
+        bot.call("setWebhook", url=f"{settings.public_url.rstrip('/')}/telegram/webhook",
+                 secret_token=settings.telegram_webhook_secret.get_secret_value(), allowed_updates=["message"])
+        log.info("Telegram webhook registered")
+    except Exception as error:  # noqa: BLE001
+        log.warning("Could not register the Telegram webhook: %s", error)
+
+
+def run_round_in_background() -> None:
+    from tenderhunt.db import get_engine
+    from tenderhunt.hunt import run_round
+
+    if not _round_lock.acquire(blocking=False):
+        log.info("A round is already running")
+        return
+    try:
+        with Session(get_engine()) as session:
+            run_round(session)
+    except Exception:  # noqa: BLE001
+        log.exception("Round failed")
+    finally:
+        _round_lock.release()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # its request log would show the bot token in URLs
     init_db()
+    register_webhook()
     yield
 
 
@@ -220,6 +258,17 @@ def create_app(*, run_startup: bool = True) -> FastAPI:
             raise HTTPException(403)
         handle_update(session, bot, update)
         return {"ok": True}
+
+    @app.post("/tasks/hunt", status_code=202, include_in_schema=False)
+    def hunt(background: BackgroundTasks, secret: Annotated[str | None, Header(alias="X-Task-Secret")] = None):
+        """Run a round (fetch, match, alert) after answering. Called by the scheduler."""
+        expected = settings_now().task_secret
+        if expected is None:
+            raise HTTPException(404)
+        if not secret or not hmac.compare_digest(secret, expected.get_secret_value()):
+            raise HTTPException(403)
+        background.add_task(run_round_in_background)
+        return {"started": True}
 
     return app
 

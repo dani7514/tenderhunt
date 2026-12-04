@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://tenderhunt:tenderhunt@localhost:5433/tenderhunt"
+    # Postgres schema for TenderHunt's tables, so it can share a database with another app (e.g. on a free plan).
+    db_schema: str | None = None
     cors_origins: list[str] = ["http://localhost:3000"]
     cors_origin_regex: str | None = r"http://(localhost|127\.0\.0\.1)(:\d+)?"
 
@@ -26,8 +28,19 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr | None = None
     telegram_bot_username: str = "tenderhunt_et_bot"
     telegram_webhook_secret: SecretStr | None = None
+    # Public URL of this API once deployed: the webhook is registered at {public_url}/telegram/webhook on startup.
+    public_url: str | None = None
+    # Secret for POST /tasks/hunt, which a scheduler (GitHub Actions) calls to run a round.
+    task_secret: SecretStr | None = None
     # Most alerts sent to one company per run; the rest are offered with /matches.
     alerts_per_run: int = 8
+
+    @field_validator("db_schema")
+    @classmethod
+    def plain_schema_name(cls, name: str | None) -> str | None:
+        if name and not name.replace("_", "").isalnum():
+            raise ValueError("DB_SCHEMA may hold only letters, digits and _")
+        return name or None
 
     @field_validator("database_url")
     @classmethod
