@@ -41,3 +41,7 @@ cp .env.example .env
 | `GET /health` | Status |
 | `GET /tenders?q=&status=open\|all&source=&category=&limit=&offset=` | Tenders, newest first; `open` hides those whose deadline has passed |
 | `GET /tenders/{id}` | One tender with its full notice text and contact |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
