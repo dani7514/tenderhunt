@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     # Most candidates judged per profile per run, to stay inside the free tier.
     judge_limit: int = 40
 
+    # Telegram bot (from @BotFather). The webhook secret proves updates come from Telegram.
+    telegram_bot_token: SecretStr | None = None
+    telegram_bot_username: str = "tenderhunt_et_bot"
+    telegram_webhook_secret: SecretStr | None = None
+    # Most alerts sent to one company per run; the rest are offered with /matches.
+    alerts_per_run: int = 8
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:

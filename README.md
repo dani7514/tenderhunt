@@ -2,7 +2,7 @@
 
 An agent that finds public tenders in Ethiopia that match a company's business, and sends them on Telegram.
 
-**Status: phase 3 of 5 — tenders are collected, companies set up profiles, and the AI judges which tenders fit.**
+**Status: phase 4 of 5 — tenders are collected, the AI judges which fit each company, and alerts go out on Telegram ([@tenderhunt_et_bot](https://t.me/tenderhunt_et_bot)).**
 
 ## How it works (planned)
 
@@ -28,9 +28,11 @@ docker compose up -d db
 cd backend
 python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"   # on macOS/Linux: .venv/bin/python
-cp .env.example .env                               # add GEMINI_API_KEY for AI matching
+cp .env.example .env                               # add GEMINI_API_KEY and TELEGRAM_BOT_TOKEN
 .venv/Scripts/python scripts/fetch_tenders.py      # collect tenders
 .venv/Scripts/python scripts/run_matching.py       # judge new candidates for every profile
+.venv/Scripts/python scripts/run_bot.py            # the Telegram bot (needs TELEGRAM_BOT_TOKEN)
+.venv/Scripts/python scripts/hunt.py               # fetch, match and alert in one go
 .venv/Scripts/python -m uvicorn tenderhunt.main:app --port 8010
 .venv/Scripts/python -m pytest -q
 ```
@@ -49,6 +51,18 @@ cp .env.example .env                               # add GEMINI_API_KEY for AI m
 | `GET /companies/{id}/candidates` | Open tenders the profile picks out, best first, with the keywords that matched |
 | `POST /companies/{id}/match` | Let the AI judge the candidates not judged yet (needs `X-Edit-Token`: it spends AI quota) |
 | `GET /companies/{id}/matches?include_rejected=` | The AI's verdicts on open tenders: fits first, then maybes, each with a reason |
+| `POST /companies/{id}/telegram-link` | A one-time `t.me` link (valid one hour) that connects a Telegram chat to the profile; needs `X-Edit-Token` |
+| `GET /companies/{id}/telegram` | Whether a chat is connected |
+| `POST /telegram/webhook` | Updates from Telegram once deployed; checks the `X-Telegram-Bot-Api-Secret-Token` header |
+
+### Telegram bot
+
+Open the profile's **Connect Telegram** link on a phone and press **Start**: that chat now gets each new fit and maybe
+once, with the buyer, deadline, the AI's reason and a button to the notice (at most 8 per company per run; the rest
+with `/matches`). Commands: `/matches`, `/stop`, `/help`. Only private chats are answered.
+
+Locally the bot runs by long polling (`scripts/run_bot.py`); deployed, Telegram calls the webhook instead.
+`scripts/hunt.py` runs a whole round for a schedule: collect tenders, judge new candidates, send alerts.
 
 ### How candidates are picked
 

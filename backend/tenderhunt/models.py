@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Date, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tenderhunt.db import Base
@@ -74,3 +74,23 @@ class Match(Base):
     profile_version: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # company.updated_at when judged
     judged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # sent on Telegram (phase 4)
+
+
+class TelegramLink(Base):
+    """The Telegram chat that receives a company's alerts."""
+
+    __tablename__ = "telegram_links"
+
+    company_id: Mapped[str] = mapped_column(String(36), ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    linked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LinkCode(Base):
+    """A one-time code, inside a t.me link, that connects a Telegram chat to a company profile."""
+
+    __tablename__ = "link_codes"
+
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)  # SHA-256 of the code
+    company_id: Mapped[str] = mapped_column(String(36), ForeignKey("companies.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -14,11 +14,12 @@ from tenderhunt.config import get_settings
 from tenderhunt.db import get_session, init_db
 from tenderhunt.config import get_settings as settings_now
 from tenderhunt.matching import Judge, gemini_judge, match_company
-from tenderhunt.models import Company, Match, Tender
+from tenderhunt.models import Company, Match, TelegramLink, Tender
+from tenderhunt.telegram import Bot, handle_update, new_link_code, telegram_bot
 from tenderhunt.profiles import CATEGORIES, REGIONS, screen
 from tenderhunt.schemas import (
-    CandidateOut, CompanyCreated, CompanyIn, CompanyOut, MatchOut, MatchRun, ProfileOptions, TenderDetail, TenderPage,
-    TenderOut,
+    CandidateOut, CompanyCreated, CompanyIn, CompanyOut, MatchOut, MatchRun, ProfileOptions, TelegramLinkOut,
+    TelegramStatus, TenderDetail, TenderPage, TenderOut,
 )
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -29,6 +30,13 @@ def get_judge() -> Judge | None:
 
 
 JudgeDep = Annotated[Judge | None, Depends(get_judge)]
+
+
+def get_bot() -> Bot | None:
+    return telegram_bot()
+
+
+BotDep = Annotated[Bot | None, Depends(get_bot)]
 EditToken = Annotated[str | None, Header(alias="X-Edit-Token", description="The profile's secret edit key")]
 
 
@@ -185,6 +193,33 @@ def create_app(*, run_startup: bool = True) -> FastAPI:
                      reason=m.reason, score=m.score, matched=m.matched, model=m.model, judged_at=m.judged_at)
             for m in rows
         ]
+
+    @app.post("/companies/{company_id}/telegram-link", response_model=TelegramLinkOut)
+    def telegram_link(company_id: str, session: SessionDep, x_edit_token: EditToken = None):
+        """A one-time t.me link that connects a Telegram chat to this profile."""
+        company = _editable(session, company_id, x_edit_token)
+        code, expires = new_link_code(session, company)
+        return TelegramLinkOut(url=f"https://t.me/{settings_now().telegram_bot_username}?start={code}", expires_at=expires)
+
+    @app.get("/companies/{company_id}/telegram", response_model=TelegramStatus)
+    def telegram_status(company_id: str, session: SessionDep):
+        link = session.get(TelegramLink, _company(session, company_id).id)
+        return TelegramStatus(connected=link is not None, linked_at=link.linked_at if link else None)
+
+    @app.post("/telegram/webhook", include_in_schema=False)
+    def telegram_webhook(
+        session: SessionDep,
+        bot: BotDep,
+        update: Annotated[dict, Body()],
+        secret: Annotated[str | None, Header(alias="X-Telegram-Bot-Api-Secret-Token")] = None,
+    ):
+        expected = settings_now().telegram_webhook_secret
+        if bot is None or expected is None:
+            raise HTTPException(404)
+        if not secret or not hmac.compare_digest(secret, expected.get_secret_value()):
+            raise HTTPException(403)
+        handle_update(session, bot, update)
+        return {"ok": True}
 
     return app
 

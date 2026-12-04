@@ -120,3 +120,13 @@ class MatchRun(BaseModel):
     maybe: int
     no: int
     left: int = Field(description="Candidates not judged this time (AI busy or limit reached); they wait for the next run")
+
+
+class TelegramLinkOut(BaseModel):
+    url: str = Field(description="Open on a phone with Telegram and press Start; works once, for one hour")
+    expires_at: datetime
+
+
+class TelegramStatus(BaseModel):
+    connected: bool
+    linked_at: datetime | None = None
