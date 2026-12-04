@@ -2,7 +2,7 @@
 
 An agent that finds public tenders in Ethiopia that match a company's business, and sends them on Telegram.
 
-**Status: phase 1 of 5 — collecting tenders.**
+**Status: phase 2 of 5 — tenders are collected; companies can set up profiles and see candidate tenders.**
 
 ## How it works (planned)
 
@@ -41,6 +41,22 @@ cp .env.example .env
 | `GET /health` | Status |
 | `GET /tenders?q=&status=open\|all&source=&category=&limit=&offset=` | Tenders, newest first; `open` hides those whose deadline has passed |
 | `GET /tenders/{id}` | One tender with its full notice text and contact |
+| `GET /profile-options` | The categories and Ethiopian regions a profile can choose |
+| `POST /companies` | Create a profile; the answer holds a secret `edit_token`, shown only once |
+| `GET /companies/{id}` | A profile |
+| `PUT` / `DELETE /companies/{id}` | Change or delete a profile; needs the `X-Edit-Token` header |
+| `GET /companies/{id}/candidates` | Open tenders the profile picks out, best first, with the keywords that matched |
+
+### How candidates are picked
+
+A first, cheap filter (the AI comes after it, in phase 3):
+
+- each keyword found in the title counts 3, in the notice text 1; plurals count (`laptop` finds "laptops");
+- a tender with an excluded word is dropped;
+- if the profile names categories (goods, works, consulting, other services), other categories are dropped;
+- if it names regions, the tender must mention one of them; no regions means anywhere in Ethiopia.
+
+There are no accounts yet: whoever holds a profile's edit key can change it. Only a hash of the key is stored.
 
 ## License
 

@@ -40,3 +40,20 @@ class Tender(Base):
     contact: Mapped[dict] = mapped_column(JSON, default=dict)  # name, email, phone, address as published
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Company(Base):
+    """A business looking for tenders: what it does and what it wants to hear about."""
+
+    __tablename__ = "companies"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text)  # what the company sells or does, in its own words
+    keywords: Mapped[list] = mapped_column(JSON, default=list)  # words or phrases a fitting tender would use
+    exclude: Mapped[list] = mapped_column(JSON, default=list)  # words that rule a tender out
+    categories: Mapped[list] = mapped_column(JSON, default=list)  # empty: any category
+    regions: Mapped[list] = mapped_column(JSON, default=list)  # empty: anywhere in the country
+    edit_token_hash: Mapped[str] = mapped_column(String(64))  # SHA-256 of the secret edit key
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
