@@ -4,6 +4,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# public/ is empty, and git keeps no empty folders, so make sure it exists for the copy below.
+RUN mkdir -p public
 # The browser calls the API directly, so its public URL is built into the app.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1
